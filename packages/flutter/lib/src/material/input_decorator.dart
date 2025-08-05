@@ -504,6 +504,15 @@ enum FloatingLabelBehavior {
   always,
 }
 
+/// Defines the vertical alignment of the hint.
+enum HintAlignment {
+  /// Aligns the hint to the baseline of the input field.
+  baseline,
+
+  /// Aligns the hint to the center of the input field.
+  center,
+}
+
 /// Defines **where** the floating label should be displayed within an
 /// [InputDecorator].
 ///
@@ -588,6 +597,7 @@ class _Decoration {
     required this.visualDensity,
     required this.inputGap,
     required this.maintainHintSize,
+    required this.hintAlignment,
     this.icon,
     this.input,
     this.label,
@@ -614,6 +624,7 @@ class _Decoration {
   final VisualDensity visualDensity;
   final double inputGap;
   final bool maintainHintSize;
+  final HintAlignment hintAlignment;
   final Widget? icon;
   final Widget? input;
   final Widget? label;
@@ -648,6 +659,7 @@ class _Decoration {
         other.visualDensity == visualDensity &&
         other.inputGap == inputGap &&
         other.maintainHintSize == maintainHintSize &&
+        other.hintAlignment == hintAlignment &&
         other.icon == icon &&
         other.input == input &&
         other.label == label &&
@@ -675,14 +687,14 @@ class _Decoration {
     visualDensity,
     inputGap,
     maintainHintSize,
+    hintAlignment,
     icon,
     input,
     label,
     hint,
     prefix,
     suffix,
-    prefixIcon,
-    Object.hash(suffixIcon, helperError, counter, container),
+    Object.hash(prefixIcon, suffixIcon, helperError, counter, container),
   );
 }
 
@@ -1469,7 +1481,12 @@ class _RenderDecoration extends RenderBox
             baselineLayout(input!, start - input!.size.width);
           }
           if (hint != null) {
-            baselineLayout(hint!, start - hint!.size.width);
+            switch (decoration.hintAlignment) {
+              case HintAlignment.baseline:
+                baselineLayout(hint!, start - hint!.size.width);
+              case HintAlignment.center:
+                centerLayout(hint!, start - hint!.size.width);
+            }
           }
           if (suffixIcon != null) {
             end -= contentPadding.end;
@@ -1506,7 +1523,12 @@ class _RenderDecoration extends RenderBox
             baselineLayout(input!, start);
           }
           if (hint != null) {
-            baselineLayout(hint!, start);
+            switch (decoration.hintAlignment) {
+              case HintAlignment.baseline:
+                baselineLayout(hint!, start);
+              case HintAlignment.center:
+                centerLayout(hint!, start);
+            }
           }
           if (suffixIcon != null) {
             end += contentPadding.end;
@@ -2303,33 +2325,38 @@ class _InputDecoratorState extends State<InputDecorator> with TickerProviderStat
     final TextStyle hintStyle = _getInlineHintStyle(themeData, defaults);
     final String? hintText = decoration.hintText;
     final bool maintainHintSize = decoration.maintainHintSize;
+    HintAlignment? hintAlignment;
+
     Widget? hint;
-    if (decoration.hint != null || hintText != null) {
-      final Widget hintWidget =
-          decoration.hint ??
-          Text(
-            hintText!,
-            style: hintStyle,
-            textDirection: decoration.hintTextDirection,
-            overflow:
-                hintStyle.overflow ??
-                (decoration.hintMaxLines == null ? null : TextOverflow.ellipsis),
-            textAlign: textAlign,
-            maxLines: decoration.hintMaxLines,
-          );
+    if (decoration.hint != null) {
+      hintAlignment = HintAlignment.center;
+      hint = decoration.hint;
+    } else if (hintText != null) {
+      hintAlignment = HintAlignment.baseline;
+      hint = Text(
+        hintText,
+        style: hintStyle,
+        textDirection: decoration.hintTextDirection,
+        overflow:
+            hintStyle.overflow ?? (decoration.hintMaxLines == null ? null : TextOverflow.ellipsis),
+        textAlign: textAlign,
+        maxLines: decoration.hintMaxLines,
+      );
+    }
+    if (hint != null) {
       final bool showHint = isEmpty && !_hasInlineLabel;
       hint = maintainHintSize
           ? AnimatedOpacity(
               opacity: showHint ? 1.0 : 0.0,
               duration: decoration.hintFadeDuration ?? _kHintFadeTransitionDuration,
               curve: _kTransitionCurve,
-              child: hintWidget,
+              child: hint,
             )
           : AnimatedSwitcher(
               duration: decoration.hintFadeDuration ?? _kHintFadeTransitionDuration,
               transitionBuilder: _buildTransition,
               layoutBuilder: _topStartLayout,
-              child: showHint ? hintWidget : const SizedBox.shrink(),
+              child: showHint ? hint : const SizedBox.shrink(),
             );
     }
 
@@ -2630,6 +2657,7 @@ class _InputDecoratorState extends State<InputDecorator> with TickerProviderStat
         isEmpty: isEmpty,
         visualDensity: visualDensity,
         maintainHintSize: maintainHintSize,
+        hintAlignment: hintAlignment ?? HintAlignment.baseline,
         icon: icon,
         input: input,
         label: label,
@@ -2755,6 +2783,7 @@ class InputDecoration {
     this.helperMaxLines,
     this.hintText,
     this.hint,
+    this.hintAlignment,
     this.hintStyle,
     this.hintTextDirection,
     this.hintMaxLines,
@@ -2853,6 +2882,7 @@ class InputDecoration {
     FloatingLabelAlignment? floatingLabelAlignment,
     this.hintStyle,
     this.hint,
+    this.hintAlignment,
     this.hintTextDirection,
     this.hintMaxLines,
     this.hintFadeDuration,
@@ -3102,6 +3132,13 @@ class InputDecoration {
   ///
   /// Either [hintText] or [hint] can be specified, but not both.
   final Widget? hint;
+
+  /// The alignment behavior of the hint text.
+  ///
+  /// If null, the default alignment behavior is determined by the effective hint:
+  /// [hint]     -> [HintAlignment.center]
+  /// [hintText] -> [HintAlignment.baseline]
+  final HintAlignment? hintAlignment;
 
   /// The style to use for the [hintText].
   ///
@@ -3866,6 +3903,7 @@ class InputDecoration {
     int? helperMaxLines,
     String? hintText,
     Widget? hint,
+    HintAlignment? hintAlignment,
     TextStyle? hintStyle,
     TextDirection? hintTextDirection,
     Duration? hintFadeDuration,
@@ -3926,6 +3964,7 @@ class InputDecoration {
       helperMaxLines: helperMaxLines ?? this.helperMaxLines,
       hintText: hintText ?? this.hintText,
       hint: hint ?? this.hint,
+      hintAlignment: hintAlignment ?? this.hintAlignment,
       hintStyle: hintStyle ?? this.hintStyle,
       hintTextDirection: hintTextDirection ?? this.hintTextDirection,
       hintMaxLines: hintMaxLines ?? this.hintMaxLines,
@@ -4050,6 +4089,7 @@ class InputDecoration {
         other.helperMaxLines == helperMaxLines &&
         other.hintText == hintText &&
         other.hint == hint &&
+        other.hintAlignment == hintAlignment &&
         other.hintStyle == hintStyle &&
         other.hintTextDirection == hintTextDirection &&
         other.hintMaxLines == hintMaxLines &&
@@ -4112,6 +4152,7 @@ class InputDecoration {
       helperMaxLines,
       hintText,
       hint,
+      hintAlignment,
       hintStyle,
       hintTextDirection,
       hintMaxLines,
@@ -4174,6 +4215,7 @@ class InputDecoration {
       if (helperMaxLines != null) 'helperMaxLines: "$helperMaxLines"',
       if (hintText != null) 'hintText: "$hintText"',
       if (hint != null) 'hint: $hint',
+      if (hintAlignment != null) 'hintAlignment: $hintAlignment',
       if (hintMaxLines != null) 'hintMaxLines: "$hintMaxLines"',
       if (hintFadeDuration != null) 'hintFadeDuration: "$hintFadeDuration"',
       if (!maintainHintHeight) 'maintainHintHeight: false',
